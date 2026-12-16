@@ -4,8 +4,32 @@
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
 @source '../**/*.js';
+@source '../**/*.vue';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Plus Jakarta Sans', 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+    --color-forest-950: #081f15;
+    --color-forest-900: #0e3322;
+    --color-forest-800: #14452f;
+    --color-forest-700: #1c5c40;
+    --color-forest-600: #247552;
+    --color-forest-500: #2f9468;
+    --color-forest-100: #dceee5;
+    --color-forest-50: #eef7f2;
+
+    --color-offwhite: #f6f8f7;
+}
+
+@layer base {
+    button:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]) {
+        cursor: pointer;
+    }
+}
+
+@media print {
+    .no-print {
+        display: none !important;
+    }
 }
