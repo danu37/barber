@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class BarbershopSetting extends Model
 {
@@ -81,5 +82,39 @@ class BarbershopSetting extends Model
         }
 
         return true;
+    }
+
+    /**
+     * Resolve the scannable customer registration URL (supports ngrok/HTTPS tunnels and LAN hosts).
+     */
+    public function registrationUrl(): string
+    {
+        if (! app()->runningInConsole()) {
+            $requestHost = request()->getHost();
+            if (! in_array($requestHost, ['localhost', '127.0.0.1', '::1'], true)) {
+                return route('customer.register', $this->qr_token);
+            }
+        }
+
+        $configuredAppUrl = rtrim((string) config('app.url', ''), '/');
+        $isDefaultLocalhost = in_array($configuredAppUrl, ['', 'http://localhost', 'http://127.0.0.1'], true);
+
+        if (! $isDefaultLocalhost && ! app()->runningUnitTests()) {
+            return $configuredAppUrl.route('customer.register', $this->qr_token, absolute: false);
+        }
+
+        return route('customer.register', $this->qr_token);
+    }
+
+    /**
+     * Generate SVG QR Code markup pointing to this barbershop's registration URL.
+     */
+    public function generateQrSvg(int $size = 240, int $margin = 1): string
+    {
+        return (string) QrCode::format('svg')
+            ->size($size)
+            ->margin($margin)
+            ->color(20, 69, 47)
+            ->generate($this->registrationUrl());
     }
 }

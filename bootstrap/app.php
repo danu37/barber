@@ -32,13 +32,22 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // Graceful 503 handling when database server is unreachable (connection errors 2002, 1045, 1049, 2006)
         $exceptions->render(function (\PDOException $e, Request $request) {
-            $driverCode = (int) ($e->errorInfo[1] ?? $e->getCode() ?? 0);
+            $previous = $e->getPrevious();
+            $driverCode = (int) (
+                $e->errorInfo[1]
+                ?? ($previous instanceof \PDOException ? ($previous->errorInfo[1] ?? $previous->getCode()) : null)
+                ?? $e->getCode()
+                ?? 0
+            );
+            $msg = strtolower($e->getMessage());
             $isConnectionFailure = in_array($driverCode, [2002, 2006, 1044, 1045, 1049], true)
-                || str_contains(strtolower($e->getMessage()), 'actively refused')
-                || str_contains(strtolower($e->getMessage()), 'unknown database')
-                || str_contains(strtolower($e->getMessage()), 'connection refused');
+                || str_contains($msg, 'actively refused')
+                || str_contains($msg, 'unknown database')
+                || str_contains($msg, 'connection refused')
+                || str_contains($msg, '[2002]')
+                || str_contains($msg, '[1049]');
 
-            if (! $isConnectionFailure && ! ($e instanceof QueryException && $driverCode === 0 && str_contains(strtolower($e->getMessage()), 'connection'))) {
+            if (! $isConnectionFailure) {
                 return null;
             }
 

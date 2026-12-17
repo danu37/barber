@@ -566,6 +566,98 @@ class QueueService
         return $setting->fresh();
     }
 
+    /**
+     * Build privacy-safe live display board data for the barbershop TV / monitor screen.
+     * Strictly omits customer WhatsApp numbers and addresses since the screen is visible to visitors.
+     */
+    public function getMonitorDisplayData(?CarbonInterface $date = null): array
+    {
+        $queueDate = ($date ?? Carbon::today())->toDateString();
+
+        $queues = Queue::query()
+            ->select([
+                'id',
+                'customer_id',
+                'queue_number',
+                'queue_date',
+                'status',
+                'called_at',
+                'started_at',
+                'completed_at',
+                'created_at',
+            ])
+            ->with(['customer:id,name'])
+            ->forDate($queueDate)
+            ->whereIn('status', [
+                Queue::STATUS_SERVING,
+                Queue::STATUS_CALLED,
+                Queue::STATUS_WAITING,
+                Queue::STATUS_COMPLETED,
+            ])
+            ->orderBy('id')
+            ->get();
+
+        $servingModel = $queues->firstWhere('status', Queue::STATUS_SERVING);
+
+        $calledList = $queues
+            ->where('status', Queue::STATUS_CALLED)
+            ->sortByDesc('called_at')
+            ->values()
+            ->map(fn (Queue $q): array => [
+                'id' => $q->id,
+                'queue_number' => $q->queue_number,
+                'customer_name' => $q->customer?->name ?? '-',
+                'status' => $q->status,
+                'called_time' => $q->called_at?->format('H:i'),
+            ])
+            ->all();
+
+        $waitingList = $queues
+            ->where('status', Queue::STATUS_WAITING)
+            ->values()
+            ->map(fn (Queue $q): array => [
+                'id' => $q->id,
+                'queue_number' => $q->queue_number,
+                'customer_name' => $q->customer?->name ?? '-',
+                'status' => $q->status,
+                'registered_time' => $q->created_at?->format('H:i'),
+            ])
+            ->all();
+
+        $boardQueues = $queues
+            ->whereIn('status', [Queue::STATUS_CALLED, Queue::STATUS_WAITING])
+            ->sortBy(fn (Queue $q): int => ($q->status === Queue::STATUS_CALLED ? 0 : 100000) + $q->id)
+            ->values()
+            ->map(fn (Queue $q): array => [
+                'id' => $q->id,
+                'queue_number' => $q->queue_number,
+                'customer_name' => $q->customer?->name ?? '-',
+                'status' => $q->status,
+                'time' => ($q->called_at ?? $q->created_at)?->format('H:i'),
+            ])
+            ->all();
+
+        return [
+            'date' => $queueDate,
+            'current_serving' => $servingModel ? [
+                'id' => $servingModel->id,
+                'queue_number' => $servingModel->queue_number,
+                'customer_name' => $servingModel->customer?->name ?? '-',
+                'started_time' => $servingModel->started_at?->format('H:i'),
+            ] : null,
+            'called_queues' => $calledList,
+            'waiting_queues' => $waitingList,
+            'board_queues' => $boardQueues,
+            'summary' => [
+                'waiting' => count($waitingList),
+                'called' => count($calledList),
+                'serving' => $servingModel ? 1 : 0,
+                'completed' => $queues->where('status', Queue::STATUS_COMPLETED)->count(),
+            ],
+            'last_updated' => Carbon::now()->format('H:i:s'),
+        ];
+    }
+
     private function maskWhatsapp(string $whatsapp): string
     {
         $length = strlen($whatsapp);

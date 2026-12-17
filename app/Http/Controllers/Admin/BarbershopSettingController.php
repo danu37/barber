@@ -52,18 +52,10 @@ class BarbershopSettingController extends Controller
             abort(404, 'Konfigurasi barbershop belum tersedia.');
         }
 
-        $registrationUrl = $this->resolveQrRegistrationUrl($setting->qr_token);
-
-        $qrSvg = (string) QrCode::format('svg')
-            ->size(240)
-            ->margin(1)
-            ->color(20, 69, 47)
-            ->generate($registrationUrl);
-
         return Inertia::render('Admin/Settings/QrCode', [
             'setting' => $setting,
-            'registrationUrl' => $registrationUrl,
-            'qrSvg' => $qrSvg,
+            'registrationUrl' => $setting->registrationUrl(),
+            'qrSvg' => $setting->generateQrSvg(240, 1),
         ]);
     }
 
@@ -78,15 +70,9 @@ class BarbershopSettingController extends Controller
             abort(404, 'Konfigurasi barbershop belum tersedia.');
         }
 
-        $registrationUrl = $this->resolveQrRegistrationUrl($setting->qr_token);
+        $qrSvg = $setting->generateQrSvg(512, 2);
 
-        $qrSvg = (string) QrCode::format('svg')
-            ->size(512)
-            ->margin(2)
-            ->color(20, 69, 47)
-            ->generate($registrationUrl);
-
-        $slug = Str::slug($setting->shop_name ?: 'barberqueue');
+        $slug = Str::slug($setting->shop_name ?: 'kuproycut');
         $filename = "qrcode-{$slug}.svg";
 
         return response($qrSvg, 200, [
@@ -110,25 +96,10 @@ class BarbershopSettingController extends Controller
             return response()->json([
                 'message' => 'QR Code barbershop berhasil diperbarui.',
                 'qr_token' => $updated->qr_token,
-                'registration_url' => route('customer.register', $updated->qr_token),
+                'registration_url' => $updated->registrationUrl(),
             ]);
         }
 
         return redirect()->back()->with('success', 'Token QR Code barbershop berhasil diperbarui.');
-    }
-
-    /**
-     * Build external-ready QR registration URL (prefers configured non-localhost APP_URL such as ngrok/HTTPS tunnel).
-     */
-    private function resolveQrRegistrationUrl(string $qrToken): string
-    {
-        $configuredAppUrl = rtrim((string) config('app.url', ''), '/');
-        $isDefaultLocalhost = in_array($configuredAppUrl, ['', 'http://localhost', 'http://127.0.0.1'], true);
-
-        if (! $isDefaultLocalhost && ! app()->runningUnitTests()) {
-            return $configuredAppUrl.route('customer.register', $qrToken, absolute: false);
-        }
-
-        return route('customer.register', $qrToken);
     }
 }

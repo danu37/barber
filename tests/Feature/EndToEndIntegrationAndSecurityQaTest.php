@@ -270,6 +270,7 @@ class EndToEndIntegrationAndSecurityQaTest extends TestCase
 
         $inertiaExpired->assertRedirect(route('customer.register', $setting->qr_token));
         $inertiaExpired->assertSessionHas('error');
+        $this->flushHeaders();
 
         // 3. Database unavailable returns clean 503 Service Unavailable without crashing or leaking secrets
         $originalPort = config('database.connections.mysql.port');
