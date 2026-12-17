@@ -201,6 +201,32 @@ class QueueService
         return $this->transitionStatus($queue, Queue::STATUS_CALLED, $admin);
     }
 
+    /**
+     * Re-announce an already-called queue by refreshing its called_at timestamp.
+     */
+    public function recallQueue(Queue $queue, User $admin): Queue
+    {
+        return DB::transaction(function () use ($queue, $admin): Queue {
+            $lockedQueue = Queue::query()
+                ->whereKey($queue->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedQueue->status !== Queue::STATUS_CALLED) {
+                throw ValidationException::withMessages([
+                    'status' => 'Hanya antrean berstatus dipanggil yang dapat dipanggil ulang.',
+                ]);
+            }
+
+            $lockedQueue->update([
+                'called_at' => Carbon::now(),
+                'called_by' => $admin->id,
+            ]);
+
+            return $lockedQueue->fresh(['customer', 'calledBy', 'completedBy']);
+        }, 3);
+    }
+
     public function startServing(Queue $queue, User $admin): Queue
     {
         return $this->transitionStatus($queue, Queue::STATUS_SERVING, $admin);
@@ -609,6 +635,7 @@ class QueueService
                 'customer_name' => $q->customer?->name ?? '-',
                 'status' => $q->status,
                 'called_time' => $q->called_at?->format('H:i'),
+                'called_timestamp' => $q->called_at?->getTimestamp() ?? 0,
             ])
             ->all();
 

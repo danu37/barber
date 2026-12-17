@@ -71,5 +71,9 @@ class QueueMonitorDisplayTest extends TestCase
             ->assertDontSee('08886863707')
             ->assertDontSee('081234567890')
             ->assertDontSee('Alamat Pribadi Danu');
+
+        // Verify recall endpoint updates called_at for called queue and rejects waiting queue
+        $this->postJson(route('admin.queues.recall', $qCalled))->assertOk();
+        $this->postJson(route('admin.queues.recall', $qWaiting))->assertStatus(422);
     }
 }

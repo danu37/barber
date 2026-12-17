@@ -8,6 +8,7 @@ import AppButton from '@/Components/UI/AppButton.vue';
 import StatusBadge from '@/Components/UI/StatusBadge.vue';
 import ConfirmDialog from '@/Components/UI/ConfirmDialog.vue';
 import { useToast } from '@/composables/useToast';
+import { announceQueueCall, unlockAudioAndSpeech } from '@/utils/voiceAnnouncer';
 
 const props = defineProps({
     statistics: {
@@ -30,6 +31,7 @@ const filterStatus = ref(props.filters.status || '');
 const searchQuery = ref(props.filters.search || '');
 const activeActionKey = ref('');
 const confirmAction = ref(null); // { queue, type: 'skip' | 'cancel' }
+const localVoiceEnabled = ref(true);
 let pollTimer = null;
 let searchDebounce = null;
 
@@ -105,9 +107,18 @@ function formatTime(isoString) {
 function executeAction(queue, action) {
     if (isSubmitting.value) return;
 
+    if ((action === 'call' || action === 'recall') && localVoiceEnabled.value) {
+        unlockAudioAndSpeech();
+    }
+
     activeActionKey.value = `${queue.id}-${action}`;
     router.post(`/admin/queues/${queue.id}/${action}`, {}, {
         preserveScroll: true,
+        onSuccess: () => {
+            if ((action === 'call' || action === 'recall') && localVoiceEnabled.value) {
+                announceQueueCall(queue.queue_number, queue.customer?.name);
+            }
+        },
         onError: (errors) => {
             const firstErr = Object.values(errors)[0];
             if (firstErr) toast.error(firstErr);
@@ -154,6 +165,25 @@ onUnmounted(() => {
         title="Manajemen Antrean"
         subtitle="Kelola pemanggilan, pelayanan, pembatalan, dan pencarian antrean pelanggan"
     >
+        <template #header-actions>
+            <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors"
+                :class="
+                    localVoiceEnabled
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                        : 'border-slate-200 bg-offwhite text-slate-500'
+                "
+                @click="localVoiceEnabled = !localVoiceEnabled"
+            >
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                    <path v-if="localVoiceEnabled" d="M15.54 8.46a5 5 0 010 7.07" />
+                    <line v-else x1="23" y1="9" x2="17" y2="15" />
+                </svg>
+                <span>{{ localVoiceEnabled ? 'Suara Aktif' : 'Suara Mati' }}</span>
+            </button>
+        </template>
         <!-- Filter Toolbar: Search (Nama & Nomor Antrean) + Date + Status Filter Pills -->
         <div class="mb-5 space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -324,8 +354,17 @@ onUnmounted(() => {
                                     </AppButton>
                                 </template>
 
-                                <!-- called -> serving | skipped | cancelled -->
+                                <!-- called -> recall | serving | skipped | cancelled -->
                                 <template v-else-if="item.status === 'called'">
+                                    <AppButton
+                                        variant="outline"
+                                        size="sm"
+                                        :disabled="isSubmitting"
+                                        :loading="activeActionKey === `${item.id}-recall`"
+                                        @click="executeAction(item, 'recall')"
+                                    >
+                                        Panggil Ulang
+                                    </AppButton>
                                     <AppButton
                                         variant="primary"
                                         size="sm"

@@ -4,6 +4,11 @@ import { Head, Link } from '@inertiajs/vue3';
 import axios from 'axios';
 import BrandLogo from '@/Components/UI/BrandLogo.vue';
 import StatusBadge from '@/Components/UI/StatusBadge.vue';
+import {
+    announceQueueCall,
+    announceTestVoice,
+    unlockAudioAndSpeech,
+} from '@/utils/voiceAnnouncer';
 
 const props = defineProps({
     monitor: {
@@ -24,7 +29,11 @@ const pollError = ref(false);
 
 let pollTimer = null;
 let clockTimer = null;
-let knownCalledIds = new Set((props.monitor?.called_queues || []).map((q) => q.id));
+
+// Track called queue ID -> last called_timestamp so both initial call AND recall trigger voice!
+const knownCalledTimestamps = new Map(
+    (props.monitor?.called_queues || []).map((q) => [q.id, q.called_timestamp || 0])
+);
 
 const shopName = computed(() => props.barbershop?.shop_name || 'KuproyCut');
 
@@ -45,45 +54,30 @@ const formattedDate = computed(() => {
     }).format(nowClock.value);
 });
 
-/**
- * Play a gentle two-tone barber chime using Web Audio API when a new customer is called.
- */
-function playCallChime() {
-    if (!soundEnabled.value || typeof window === 'undefined') return;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-
-    try {
-        const ctx = new AudioCtx();
-        const notes = [
-            { freq: 659.25, start: 0, duration: 0.22 },   // E5
-            { freq: 880.0, start: 0.24, duration: 0.38 }, // A5
-        ];
-
-        notes.forEach(({ freq, start, duration }) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
-
-            gain.gain.setValueAtTime(0.001, ctx.currentTime + start);
-            gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + start + 0.03);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + duration);
-
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(ctx.currentTime + start);
-            osc.stop(ctx.currentTime + start + duration);
-        });
-    } catch {
-        // Ignore browser autoplay restrictions if not interacted
-    }
+function enableVoice() {
+    unlockAudioAndSpeech();
+    soundEnabled.value = true;
+    announceTestVoice(shopName.value);
 }
 
 function toggleSound() {
-    soundEnabled.value = !soundEnabled.value;
-    if (soundEnabled.value) {
-        playCallChime();
+    if (!soundEnabled.value) {
+        enableVoice();
+    } else {
+        soundEnabled.value = false;
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
+    }
+}
+
+function testCurrentVoice() {
+    unlockAudioAndSpeech();
+    if (liveData.value.called_queues?.length > 0) {
+        const latest = liveData.value.called_queues[0];
+        announceQueueCall(latest.queue_number, latest.customer_name);
+    } else {
+        announceTestVoice(shopName.value);
     }
 }
 
@@ -109,16 +103,31 @@ function syncFullscreenState() {
 async function fetchMonitorData() {
     try {
         const { data } = await axios.get('/admin/monitor/data');
-
         const incomingCalled = data.called_queues || [];
-        const hasNewCall = incomingCalled.some((q) => !knownCalledIds.has(q.id));
 
-        knownCalledIds = new Set(incomingCalled.map((q) => q.id));
+        const newlyTriggeredCalls = [];
+        const nextMap = new Map();
+
+        incomingCalled.forEach((q) => {
+            const ts = q.called_timestamp || 0;
+            const prevTs = knownCalledTimestamps.get(q.id);
+            nextMap.set(q.id, ts);
+
+            if (prevTs === undefined || ts > prevTs) {
+                newlyTriggeredCalls.push(q);
+            }
+        });
+
+        knownCalledTimestamps.clear();
+        nextMap.forEach((val, key) => knownCalledTimestamps.set(key, val));
+
         liveData.value = data;
         pollError.value = false;
 
-        if (hasNewCall) {
-            playCallChime();
+        if (soundEnabled.value && newlyTriggeredCalls.length > 0) {
+            newlyTriggeredCalls.forEach((calledQueue) => {
+                announceQueueCall(calledQueue.queue_number, calledQueue.customer_name);
+            });
         }
     } catch {
         pollError.value = true;
@@ -126,13 +135,20 @@ async function fetchMonitorData() {
 }
 
 onMounted(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+        window.speechSynthesis.onvoiceschanged = () => {
+            window.speechSynthesis.getVoices();
+        };
+    }
+
     clockTimer = setInterval(() => {
         nowClock.value = new Date();
     }, 1000);
 
     pollTimer = setInterval(() => {
         fetchMonitorData();
-    }, 5000);
+    }, 4000);
 
     document.addEventListener('fullscreenchange', syncFullscreenState);
 });
@@ -148,6 +164,20 @@ onUnmounted(() => {
     <Head :title="`Layar Monitor Antrean — ${shopName}`" />
 
     <div class="min-h-screen bg-offwhite text-slate-800 flex flex-col justify-between p-4 sm:p-6 lg:p-8">
+        <!-- 1-Click Voice Activation Prompt (Required once by browser audio autoplay policy) -->
+        <button
+            v-if="!soundEnabled"
+            type="button"
+            class="mb-4 flex w-full items-center justify-center gap-2.5 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs sm:text-sm font-bold text-emerald-900 shadow-2xs transition-colors hover:bg-emerald-100"
+            @click="enableVoice"
+        >
+            <svg class="h-5 w-5 shrink-0 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                <path d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+            </svg>
+            <span>Klik di sini sekali untuk mengaktifkan Suara Panggilan Antrean Otomatis (Bahasa Indonesia)</span>
+        </button>
+
         <!-- Top Monitor Header -->
         <header class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-3.5 shadow-xs">
             <div class="flex items-center gap-3.5">
@@ -162,7 +192,7 @@ onUnmounted(() => {
                 </span>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
                 <!-- Live Date & Digital Clock -->
                 <div class="text-right pr-2">
                     <p class="text-xs font-medium text-slate-500">{{ formattedDate }}</p>
@@ -171,7 +201,7 @@ onUnmounted(() => {
                     </p>
                 </div>
 
-                <!-- Sound Chime Toggle -->
+                <!-- Sound Chime & Indonesian Voice Toggle -->
                 <button
                     type="button"
                     class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors"
@@ -180,7 +210,6 @@ onUnmounted(() => {
                             ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                             : 'border-slate-200 bg-offwhite text-slate-600 hover:bg-slate-100'
                     "
-                    :title="soundEnabled ? 'Suara panggilan aktif' : 'Aktifkan suara panggilan'"
                     @click="toggleSound"
                 >
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -188,7 +217,17 @@ onUnmounted(() => {
                         <path v-if="soundEnabled" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
                         <line v-else x1="23" y1="9" x2="17" y2="15" />
                     </svg>
-                    <span class="hidden sm:inline">{{ soundEnabled ? 'Suara Aktif' : 'Suara Mati' }}</span>
+                    <span>{{ soundEnabled ? 'Suara Aktif' : 'Suara Mati' }}</span>
+                </button>
+
+                <!-- Test Voice Button -->
+                <button
+                    v-if="soundEnabled && !isFullscreen"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-offwhite px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    @click="testCurrentVoice"
+                >
+                    <span>Tes Suara</span>
                 </button>
 
                 <!-- Fullscreen Toggle -->
@@ -227,7 +266,7 @@ onUnmounted(() => {
 
         <!-- Main Monitor Split Grid -->
         <main class="my-5 flex-1 grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <!-- Left Column: Currently Serving Hero + Called Alert + QR Standee -->
+            <!-- Left Column: Currently Serving Hero + Called Alert -->
             <section class="lg:col-span-5 flex flex-col justify-between gap-5">
                 <!-- HERO: NOMOR SEDANG DILAYANI -->
                 <div class="flex-1 flex flex-col items-center justify-center rounded-3xl bg-forest-800 px-6 py-10 text-center text-white shadow-sm">
@@ -379,7 +418,7 @@ onUnmounted(() => {
         <!-- Footer Status Bar -->
         <footer class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 px-1">
             <span>
-                Layar Monitor Antrean Otomatis &bull; Pembaruan setiap 5 detik (terakhir: {{ liveData.last_updated }})
+                Layar Monitor Antrean Otomatis &bull; Pembaruan setiap 4 detik (terakhir: {{ liveData.last_updated }})
             </span>
             <span v-if="pollError" class="font-semibold text-amber-600">
                 Sedang menyambungkan ulang ke server...

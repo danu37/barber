@@ -66,6 +66,13 @@ class QueueManagementController extends Controller
         return $this->respondWithQueue($request, $updated, "Antrean {$updated->queue_number} berhasil dipanggil.");
     }
 
+    public function recall(Request $request, Queue $queue): RedirectResponse|JsonResponse
+    {
+        $updated = $this->queueService->recallQueue($queue, $request->user());
+
+        return $this->respondWithQueue($request, $updated, "Antrean {$updated->queue_number} dipanggil ulang.");
+    }
+
     public function callNext(Request $request): RedirectResponse|JsonResponse
     {
         $updated = $this->queueService->callNextWaiting($request->user());

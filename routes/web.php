@@ -91,6 +91,7 @@ Route::prefix('admin')
         Route::post('/queues/call-next', [QueueManagementController::class, 'callNext'])->name('queues.call-next');
         Route::patch('/queues/{queue}/status', [QueueManagementController::class, 'updateStatus'])->name('queues.update-status');
         Route::post('/queues/{queue}/call', [QueueManagementController::class, 'call'])->name('queues.call');
+        Route::post('/queues/{queue}/recall', [QueueManagementController::class, 'recall'])->name('queues.recall');
         Route::post('/queues/{queue}/serve', [QueueManagementController::class, 'serve'])->name('queues.serve');
         Route::post('/queues/{queue}/complete', [QueueManagementController::class, 'complete'])->name('queues.complete');
         Route::post('/queues/{queue}/skip', [QueueManagementController::class, 'skip'])->name('queues.skip');
