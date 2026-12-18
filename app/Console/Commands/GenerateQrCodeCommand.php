@@ -36,8 +36,13 @@ class GenerateQrCodeCommand extends Command
             ? rtrim(trim($baseOverride), '/').'/register/'.$setting->qr_token
             : $setting->registrationUrl();
 
-        // 1. Save SVG QR Code
-        $svgPath = public_path('qrcode-kuproycut.svg');
+        $outputDir = storage_path('app/qrcodes');
+        if (! is_dir($outputDir)) {
+            mkdir($outputDir, 0755, true);
+        }
+
+        // 1. Save SVG QR Code (kept outside public/ so it cannot be fetched over HTTP)
+        $svgPath = $outputDir.DIRECTORY_SEPARATOR.'qrcode-kuproycut.svg';
         $svgContent = (string) \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')
             ->size(600)
             ->margin(2)
@@ -46,7 +51,7 @@ class GenerateQrCodeCommand extends Command
         file_put_contents($svgPath, $svgContent);
 
         // 2. Save high-resolution PNG QR Code using BaconQrCode Matrix + PHP GD (no imagick needed)
-        $pngPath = public_path('qrcode-kuproycut.png');
+        $pngPath = $outputDir.DIRECTORY_SEPARATOR.'qrcode-kuproycut.png';
         $this->renderPngWithGd($targetUrl, $pngPath, 900, 4);
 
         $this->info('QR Code berhasil dibuat!');

@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import BrandLogo from '@/Components/UI/BrandLogo.vue';
 import StatusBadge from '@/Components/UI/StatusBadge.vue';
 import AppButton from '@/Components/UI/AppButton.vue';
@@ -8,14 +8,6 @@ import AppButton from '@/Components/UI/AppButton.vue';
 const props = defineProps({
     barbershop: {
         type: Object,
-        default: null,
-    },
-    qrSvg: {
-        type: String,
-        default: null,
-    },
-    registrationUrl: {
-        type: String,
         default: null,
     },
     statistics: {
@@ -55,7 +47,7 @@ const shopName = computed(() => props.barbershop?.shop_name || 'KuproyCut');
             </div>
         </header>
 
-        <!-- Hero Standee Section matching Screen 1 of BarberQueue Mockup -->
+        <!-- Hero Section -->
         <main class="flex-1 flex items-center py-10 px-4 sm:px-6">
             <div class="mx-auto w-full max-w-5xl">
                 <div class="grid gap-8 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs sm:p-10 lg:grid-cols-12 lg:items-center">
@@ -71,11 +63,11 @@ const shopName = computed(() => props.barbershop?.shop_name || 'KuproyCut');
                             </h1>
                             <p class="mt-3 text-sm sm:text-base leading-relaxed text-slate-600">
                                 Datang langsung ke <span class="font-semibold text-slate-800">{{ shopName }}</span>,
-                                pindai QR Code di samping, dan pantau giliran Anda secara langsung dari ponsel tanpa perlu membuat akun.
+                                pindai QR Code yang tersedia di lokasi barbershop, dan pantau giliran Anda secara langsung dari ponsel tanpa perlu membuat akun.
                             </p>
                         </div>
 
-                        <!-- 3 Steps matching mockup -->
+                        <!-- 3 Steps -->
                         <div class="space-y-3.5 pt-1">
                             <div class="flex items-center gap-3.5">
                                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest-800 text-white">
@@ -84,7 +76,7 @@ const shopName = computed(() => props.barbershop?.shop_name || 'KuproyCut');
                                         <line x1="12" y1="18" x2="12.01" y2="18" />
                                     </svg>
                                 </span>
-                                <span class="text-sm font-semibold text-slate-800">1. Scan QR Code</span>
+                                <span class="text-sm font-semibold text-slate-800">1. Scan QR Code fisik di meja kasir barbershop</span>
                             </div>
 
                             <div class="flex items-center gap-3.5">
@@ -96,7 +88,7 @@ const shopName = computed(() => props.barbershop?.shop_name || 'KuproyCut');
                                         <line x1="8" y1="17" x2="13" y2="17" />
                                     </svg>
                                 </span>
-                                <span class="text-sm font-semibold text-slate-800">2. Isi Nama &amp; WhatsApp</span>
+                                <span class="text-sm font-semibold text-slate-800">2. Isi Nama Lengkap &amp; Nomor WhatsApp</span>
                             </div>
 
                             <div class="flex items-center gap-3.5">
@@ -105,57 +97,60 @@ const shopName = computed(() => props.barbershop?.shop_name || 'KuproyCut');
                                         <polyline points="20 6 9 17 4 12" />
                                     </svg>
                                 </span>
-                                <span class="text-sm font-semibold text-slate-800">3. Dapatkan Nomor Antrean</span>
-                            </div>
-                        </div>
-
-                        <!-- Live Queue Snapshot -->
-                        <div v-if="statistics" class="grid grid-cols-2 gap-3 max-w-sm pt-1">
-                            <div class="rounded-2xl border border-slate-200/80 bg-offwhite p-3.5">
-                                <p class="text-xs text-slate-500">Sedang Dilayani</p>
-                                <p class="mt-1 text-xl font-extrabold text-forest-800">
-                                    {{ statistics.currently_serving_number || '—' }}
-                                </p>
-                            </div>
-                            <div class="rounded-2xl border border-slate-200/80 bg-offwhite p-3.5">
-                                <p class="text-xs text-slate-500">Menunggu</p>
-                                <p class="mt-1 text-xl font-extrabold text-slate-900">
-                                    {{ statistics.waiting ?? 0 }} orang
-                                </p>
+                                <span class="text-sm font-semibold text-slate-800">3. Dapatkan Nomor Antrean &amp; Pantau Giliran</span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Scannable QR Code Card matching Screen 1 of BarberQueue Mockup -->
-                    <div class="lg:col-span-5 flex flex-col items-center">
-                        <div class="w-full max-w-xs rounded-3xl border-2 border-slate-200/90 bg-white p-6 text-center shadow-sm">
-                            <div
-                                v-if="qrSvg"
-                                class="mx-auto h-52 w-52 [&>svg]:h-full [&>svg]:w-full"
-                                v-html="qrSvg"
-                            />
-                            <div
-                                v-else
-                                class="mx-auto flex h-52 w-52 items-center justify-center rounded-2xl bg-offwhite text-xs text-slate-400"
-                            >
-                                QR Code belum tersedia
+                    <!-- Live Shop Status Summary Card (No QR Token Exposed Publicly) -->
+                    <div class="lg:col-span-5">
+                        <div class="rounded-2xl border border-slate-200/90 bg-offwhite p-6 space-y-5">
+                            <div class="flex items-center justify-between border-b border-slate-200/80 pb-4">
+                                <div>
+                                    <p class="text-xs font-medium text-slate-500">Status Operasional</p>
+                                    <p class="mt-0.5 text-base font-bold text-slate-900">
+                                        {{ barbershop?.shop_name || 'KuproyCut' }}
+                                    </p>
+                                </div>
+                                <StatusBadge v-if="barbershop" :status="barbershop.is_open ? 'open' : 'closed'" />
                             </div>
 
-                            <Link
-                                v-if="registrationUrl"
-                                :href="registrationUrl"
-                                class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-forest-800 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-forest-900"
-                            >
-                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <rect x="5" y="2" width="14" height="20" rx="2" />
-                                    <line x1="12" y1="18" x2="12.01" y2="18" />
-                                </svg>
-                                <span>Scan di Sini</span>
-                            </Link>
+                            <div v-if="statistics" class="grid grid-cols-2 gap-3">
+                                <div class="rounded-xl border border-slate-200/70 bg-white p-3.5 text-center">
+                                    <p class="text-xs text-slate-500">Sedang Dilayani</p>
+                                    <p class="mt-1 text-xl font-extrabold text-forest-800">
+                                        {{ statistics.currently_serving_number || '—' }}
+                                    </p>
+                                </div>
+                                <div class="rounded-xl border border-slate-200/70 bg-white p-3.5 text-center">
+                                    <p class="text-xs text-slate-500">Antrean Menunggu</p>
+                                    <p class="mt-1 text-xl font-extrabold text-slate-900">
+                                        {{ statistics.waiting ?? 0 }} orang
+                                    </p>
+                                </div>
+                            </div>
 
-                            <p v-if="barbershop" class="mt-3 text-[11px] text-slate-500">
-                                Jam Buka: {{ barbershop.opening_time }} – {{ barbershop.closing_time }} WIB
-                            </p>
+                            <div v-if="barbershop" class="space-y-1.5 text-xs text-slate-600">
+                                <p>
+                                    <span class="font-semibold text-slate-700">Jam Buka:</span>
+                                    {{ barbershop.opening_time }} – {{ barbershop.closing_time }} WIB
+                                </p>
+                                <p v-if="barbershop.address">
+                                    <span class="font-semibold text-slate-700">Lokasi:</span>
+                                    {{ barbershop.address }}
+                                </p>
+                            </div>
+
+                            <div class="rounded-xl border border-forest-100 bg-forest-50 p-3.5 text-xs leading-relaxed text-forest-900">
+                                Pendaftaran antrean hanya dapat diakses dengan memindai
+                                <span class="font-bold">QR Code resmi</span> yang terpajang di lokasi barbershop.
+                            </div>
+
+                            <div v-if="isAuthenticated" class="pt-1">
+                                <AppButton href="/admin/qrcode" variant="primary" size="sm" block>
+                                    Buka Poster QR Code (Khusus Admin)
+                                </AppButton>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -26,8 +26,6 @@ Route::get('/', function (QueueService $queueService) {
             'closing_time' => substr((string) $setting->closing_time, 0, 5),
             'is_open' => $setting->isAcceptingQueues(),
         ] : null,
-        'qrSvg' => $setting ? $setting->generateQrSvg(210, 1) : null,
-        'registrationUrl' => $setting ? $setting->registrationUrl() : null,
         'statistics' => [
             'waiting' => $stats['waiting'],
             'currently_serving_number' => $stats['current_serving']?->queue_number,

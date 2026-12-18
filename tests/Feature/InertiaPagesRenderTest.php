@@ -19,7 +19,13 @@ class InertiaPagesRenderTest extends TestCase
 
         $this->get(route('home'))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Home'));
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Home')
+                ->missing('qrSvg')
+                ->missing('registrationUrl')
+                ->missing('barbershop.qr_token')
+            )
+            ->assertDontSee($setting->qr_token);
 
         $this->get(route('login'))
             ->assertOk()
