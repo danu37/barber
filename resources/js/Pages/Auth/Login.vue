@@ -36,7 +36,7 @@ function submit() {
                     v-model="form.email"
                     type="email"
                     label="Alamat Email"
-                    placeholder="admin@kuproycut.test"
+                    placeholder="Masukkan email"
                     autocomplete="username"
                     required
                     :disabled="form.processing"
