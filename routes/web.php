@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\BarbershopSettingController;
 use App\Http\Controllers\Admin\CustomerController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HistoryController;
+use App\Http\Controllers\Admin\PasswordController;
 use App\Http\Controllers\Admin\QueueManagementController;
 use App\Http\Controllers\Admin\QueueMonitorController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -102,6 +103,7 @@ Route::prefix('admin')
 
         Route::get('/settings', [BarbershopSettingController::class, 'edit'])->name('settings.edit');
         Route::put('/settings', [BarbershopSettingController::class, 'update'])->name('settings.update');
+        Route::put('/password', [PasswordController::class, 'update'])->name('password.update');
 
         Route::get('/qrcode', [BarbershopSettingController::class, 'qrCode'])->name('qrcode.show');
         Route::get('/qrcode/download', [BarbershopSettingController::class, 'downloadQr'])->name('qrcode.download');

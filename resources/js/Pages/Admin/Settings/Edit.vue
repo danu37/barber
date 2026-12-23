@@ -25,6 +25,19 @@ function submit() {
         preserveScroll: true,
     });
 }
+
+const passwordForm = useForm({
+    current_password: '',
+    password: '',
+    password_confirmation: '',
+});
+
+function submitPassword() {
+    passwordForm.put('/admin/password', {
+        preserveScroll: true,
+        onSuccess: () => passwordForm.reset(),
+    });
+}
 </script>
 
 <template>
@@ -34,8 +47,9 @@ function submit() {
         title="Pengaturan Barbershop"
         subtitle="Atur identitas toko, jam operasional, dan status buka/tutup pendaftaran"
     >
+        <div class="max-w-3xl space-y-6">
         <form
-            class="max-w-3xl rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs sm:p-8 space-y-6"
+            class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs sm:p-8 space-y-6"
             @submit.prevent="submit"
         >
             <!-- Operational Toggle -->
@@ -142,5 +156,65 @@ function submit() {
                 </AppButton>
             </div>
         </form>
+
+        <!-- Change Admin Password -->
+        <form
+            class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs sm:p-8 space-y-5"
+            @submit.prevent="submitPassword"
+        >
+            <div class="border-b border-slate-100 pb-4">
+                <h2 class="text-base font-extrabold text-slate-900">
+                    Ganti Password Admin
+                </h2>
+                <p class="mt-0.5 text-xs text-slate-500">
+                    Perbarui password akun admin secara berkala untuk menjaga keamanan dashboard.
+                </p>
+            </div>
+
+            <AppInput
+                v-model="passwordForm.current_password"
+                type="password"
+                label="Password Saat Ini"
+                placeholder="Masukkan password saat ini"
+                autocomplete="current-password"
+                required
+                :error="passwordForm.errors.current_password"
+            />
+
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <AppInput
+                    v-model="passwordForm.password"
+                    type="password"
+                    label="Password Baru"
+                    placeholder="Minimal 8 karakter"
+                    hint="Gunakan minimal 8 karakter yang sulit ditebak."
+                    autocomplete="new-password"
+                    required
+                    :error="passwordForm.errors.password"
+                />
+
+                <AppInput
+                    v-model="passwordForm.password_confirmation"
+                    type="password"
+                    label="Konfirmasi Password Baru"
+                    placeholder="Ulangi password baru"
+                    autocomplete="new-password"
+                    required
+                    :error="passwordForm.errors.password_confirmation"
+                />
+            </div>
+
+            <div class="flex items-center justify-end gap-3 border-t border-slate-100 pt-5">
+                <AppButton
+                    type="submit"
+                    variant="primary"
+                    size="md"
+                    :loading="passwordForm.processing"
+                >
+                    Perbarui Password
+                </AppButton>
+            </div>
+        </form>
+        </div>
     </AdminLayout>
 </template>
