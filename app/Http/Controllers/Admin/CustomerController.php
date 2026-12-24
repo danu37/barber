@@ -46,8 +46,7 @@ class CustomerController extends Controller
             ->when($date !== '', function ($query) use ($date): void {
                 $query->whereHas('queues', fn ($q) => $q->whereDate('queue_date', $date));
             })
-            ->orderByRaw('last_visit_date IS NULL ASC')
-            ->orderByDesc('last_visit_date')
+            ->orderByRaw('last_visit_date IS NULL LAST')
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString();
