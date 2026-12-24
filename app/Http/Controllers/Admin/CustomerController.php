@@ -15,40 +15,43 @@ class CustomerController extends Controller
     /**
      * List customers with visit counts, last visit date, search, and visit date filter.
      */
-    public function index(Request $request): Response
-    {
-        $rawSearch  = $request->query('search');
-        $search     = is_string($rawSearch) ? trim($rawSearch) : '';
-        $parsedDate = QueueService::parseValidDate($request->query('date'));
-        $date       = $parsedDate ? $parsedDate->toDateString() : '';
+ public function index(Request $request): Response
+{
+    $rawSearch = $request->query('search');
+    $search = is_string($rawSearch) ? trim($rawSearch) : '';
+    $parsedDate = QueueService::parseValidDate($request->query('date'));
+    $date = $parsedDate ? $parsedDate->toDateString() : '';
 
-        $customers = Customer::query()
-            ->withCount([
-                'queues',
-                'queues as completed_visits_count' => fn($query) => $query->where('status', Queue::STATUS_COMPLETED),
-            ])
-            ->withMax('queues as last_visit_date', 'queue_date')
-            ->when($search !== '', function ($query) use ($search): void {
-                $escapedSearch       = QueueService::escapeLike($search);
-                $normalizedWa        = Customer::normalizeWhatsapp($search);
-                $escapedNormalizedWa = QueueService::escapeLike($normalizedWa);
+    $customers = Customer::query()
+        ->withCount([
+            'queues',
+            'queues as completed_visits_count' => fn ($query) => $query->where(
+                'status',
+                Queue::STATUS_COMPLETED
+            ),
+        ])
+        ->withMax('queues as last_visit_date', 'queue_date')
+        ->when($search !== '', function ($query) use ($search): void {
+            $escapedSearch = QueueService::escapeLike($search);
+            $normalizedWa = Customer::normalizeWhatsapp($search);
+            $escapedNormalizedWa = QueueService::escapeLike($normalizedWa);
 
-                $query->where(function ($subQuery) use ($escapedSearch, $normalizedWa, $escapedNormalizedWa, $search): void {
-                    $subQuery->where('name', 'like', "%{$escapedSearch}%")
-                        ->orWhere('whatsapp', 'like', "%{$escapedSearch}%");
+            $query->where(function ($subQuery) use ($escapedSearch, $normalizedWa, $escapedNormalizedWa, $search): void {
+                $subQuery->where('name', 'like', "%{$escapedSearch}%")
+                    ->orWhere('whatsapp', 'like', "%{$escapedSearch}%");
 
-                    if ($normalizedWa !== '' && $normalizedWa !== $search) {
-                        $subQuery->orWhere('whatsapp', 'like', "%{$escapedNormalizedWa}%");
-                    }
-                });
-            })
-            ->when($date !== '', function ($query) use ($date): void {
-                $query->whereHas('queues', fn($q) => $q->whereDate('queue_date', $date));
-            })
-            ->orderByRaw('"last_visit_date" DESC NULLS LAST')
-            ->orderByDesc('id')
-            ->paginate(15)
-            ->withQueryString();
+                if ($normalizedWa !== '' && $normalizedWa !== $search) {
+                    $subQuery->orWhere('whatsapp', 'like', "%{$escapedNormalizedWa}%");
+                }
+            });
+        })
+        ->when($date !== '', function ($query) use ($date): void {
+            $query->whereHas('queues', fn ($q) => $q->whereDate('queue_date', $date));
+        })
+        ->orderByRaw('"last_visit_date" DESC NULLS LAST')
+        ->orderByDesc('id')
+        ->paginate(15)
+        ->withQueryString();
 
         return Inertia::render('Admin/Customers/Index', [
             'customers' => $customers,
